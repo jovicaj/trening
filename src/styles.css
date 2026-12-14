@@ -355,6 +355,23 @@ h1, h2, h3, p { margin: 0; }
 
 .suggest__note { color: var(--muted); font-size: 14px; }
 
+.stall p { flex: 1 1 200px; }
+
+.history { margin-top: 8px; color: var(--muted); font-size: 14px; }
+
+.stall {
+  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--day);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
 .cues { margin-top: 10px; }
 
 .cues summary {

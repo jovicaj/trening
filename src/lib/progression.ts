@@ -128,3 +128,29 @@ export function defaultReps(slot: SlotDef, lastSets: HistorySet[], setIndex: num
   }
   return slot.reps[0];
 }
+
+/** Cilj ponavljanja za danas: jedno više nego prošli put na istoj kilaži (do vrha raspona). */
+export function goalReps(slot: SlotDef, lastSets: HistorySet[], weight: number | null): number | null {
+  if (slot.reps[0] === slot.reps[1]) return null;
+  const same = lastSets.filter((s) => s.reps && s.weight === weight);
+  if (same.length === 0) return null;
+  const minReps = Math.min(...same.map((s) => s.reps!));
+  return Math.min(minReps + 1, slot.reps[1]);
+}
+
+/**
+ * Stagnacija: zadnja 3 treninga na istoj kilaži bez napretka u ponavljanjima.
+ * Vraća predloženu veću kilažu ili null.
+ */
+export function detectStall(slot: SlotDef, exercise: ExerciseDef, sessions: HistorySet[][]): number | null {
+  if ((slot.progression ?? 'double') !== 'double') return null;
+  if (exercise.load !== 'external' && exercise.load !== 'added') return null;
+  const recent = sessions.slice(0, 3);
+  if (recent.length < 3) return null;
+  const tops = recent.map((ss) => ss.find((s) => s.weight !== null && s.reps)?.weight ?? null);
+  if (tops.some((w) => w === null) || new Set(tops).size !== 1) return null;
+  const w = tops[0]!;
+  const total = (ss: HistorySet[]) => ss.filter((s) => s.weight === w).reduce((n, s) => n + (s.reps ?? 0), 0);
+  if (total(recent[0]) > total(recent[2])) return null;
+  return roundTo(w + increment(exercise), WEIGHT_STEP[exercise.equipment]);
+}

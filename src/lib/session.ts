@@ -143,6 +143,25 @@ export async function lastSetsFor(exerciseId: string, excludeSessionId?: number)
   return candidates.filter((s) => s.sessionId === sid).sort((a, b) => a.setIndex - b.setIndex);
 }
 
+/** Zadnjih n treninga (bez deloada) sa ovom vježbom, najnoviji prvi. */
+export async function lastSessionsFor(exerciseId: string, n: number, excludeSessionId?: number): Promise<SetRecord[][]> {
+  const all = await db.sets.where('[exerciseId+ts]').between([exerciseId, 0], [exerciseId, Infinity]).reverse().toArray();
+  const groups: SetRecord[][] = [];
+  const seen = new Map<number, SetRecord[]>();
+  for (const s of all) {
+    if (s.deload || s.sessionId === excludeSessionId) continue;
+    let g = seen.get(s.sessionId);
+    if (!g) {
+      if (groups.length >= n) break;
+      g = [];
+      seen.set(s.sessionId, g);
+      groups.push(g);
+    }
+    g.push(s);
+  }
+  return groups.map((g) => g.sort((a, b) => a.setIndex - b.setIndex));
+}
+
 export async function logSet(set: Omit<SetRecord, 'id' | 'ts'>): Promise<number> {
   return db.sets.add({ ...set, ts: Date.now() });
 }

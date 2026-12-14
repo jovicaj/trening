@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { BlockDef, SessionRecord, SetRecord, SlotDef } from '../types';
-import { defaultReps, isAmrapWeek, suggestWeight, targetRir, targetSets, type Suggestion } from '../lib/progression';
-import { deleteSet, lastSetsFor, logSet, resolveExercise } from '../lib/session';
-import { EQUIPMENT_LABEL, fmtReps, fmtWeight, seriesWord, weightUnitHint } from '../lib/format';
+import { defaultReps, detectStall, goalReps, isAmrapWeek, suggestWeight, targetRir, targetSets, type Suggestion } from '../lib/progression';
+import { deleteSet, lastSessionsFor, lastSetsFor, logSet, resolveExercise } from '../lib/session';
+import { EQUIPMENT_LABEL, fmtNum, fmtReps, fmtWeight, seriesWord, weightUnitHint } from '../lib/format';
 import { unlockAudio } from '../lib/timer';
 import { DoneSetRow, PendingSetRow, SetHeader } from './SetRow';
 
@@ -36,10 +37,12 @@ export default function SlotView({ def, session, slot, overrides, slotSets, read
   const nSets = targetSets(slot, def, week);
   const cardio = ex.load === 'cardio';
 
+  const [bump, setBump] = useState<{ exId: string; weight: number } | null>(null);
   const history = useLiveQuery(async () => {
-    const last = await lastSetsFor(exId, session.id);
+    const recent = await lastSessionsFor(exId, 3, session.id);
+    const last = recent[0] ?? [];
     const primaryLast = !isPrimary && alt?.ratio ? await lastSetsFor(slot.primary, session.id) : [];
-    return { last, primaryLast };
+    return { last, recent, primaryLast };
   }, [exId, session.id, isPrimary, alt?.ratio, slot.primary]);
 
   if (!ex) return <p className="error">Vježba "{exId}" nije definisana u bloku.</p>;
@@ -66,7 +69,19 @@ export default function SlotView({ def, session, slot, overrides, slotSets, read
   const doneCount = sortedDone.length;
   const pendingCount = readOnly ? 0 : Math.max(0, nSets - doneCount);
   const lastLoggedHere = [...sortedDone].reverse().find((s) => s.exerciseId === exId && s.weight !== null);
-  const workingWeight = lastLoggedHere?.weight ?? suggestion.weight;
+  const bumpWeight = bump && bump.exId === exId ? bump.weight : null;
+  const workingWeight = lastLoggedHere?.weight ?? bumpWeight ?? suggestion.weight;
+  const showHistory = !readOnly && !cardio && history && history.last.length > 0;
+  const lastLine = showHistory
+    ? `Prošli put: ${
+        ex.load === 'none' || history.last[0].weight === null ? '' : `${fmtWeight(ex, history.last[0].weight)} × `
+      }${history.last.map((s) => s.reps ?? 0).join(', ')}`
+    : null;
+  const goal = showHistory && !session.deload ? goalReps(slot, history.last, workingWeight) : null;
+  const stallWeight =
+    !readOnly && !session.deload && history && doneCount === 0 && bumpWeight === null && !suggestion.progressed
+      ? detectStall(slot, ex, history.recent)
+      : null;
   const amrap = !session.deload && isAmrapWeek(slot, week);
   const unitHint = weightUnitHint(ex);
 
@@ -138,6 +153,22 @@ export default function SlotView({ def, session, slot, overrides, slotSets, read
               Prvi put: odaberi kilažu s kojom ostaješ na RIR {rir}{unitHint ? ` (${unitHint})` : ''}.
             </span>
           )}
+        </div>
+      )}
+
+      {(lastLine || goal) && (
+        <p className="history">
+          {lastLine}
+          {goal ? `. Cilj danas: ${goal}${goal < slot.reps[1] ? '+' : ''} ponavljanja po seriji.` : ''}
+        </p>
+      )}
+
+      {stallWeight !== null && (
+        <div className="stall">
+          <p>Tri treninga zaredom isti rezultat. Ako ti je lagano, povećaj kilažu.</p>
+          <button className="chip" onClick={() => setBump({ exId, weight: stallWeight })}>
+            Povećaj na {ex.load === 'added' ? '+' : ''}{fmtNum(stallWeight)} kg
+          </button>
         </div>
       )}
 

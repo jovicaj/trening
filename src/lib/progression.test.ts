@@ -112,3 +112,29 @@ describe('zamjena vježbe', () => {
     expect(r).toEqual({ weight: null, source: 'none' });
   });
 });
+
+describe('cilj i stagnacija', () => {
+  const curl = slot('A', 'A6'); // leg curl 3 × 10–15
+  const ex = def.exercises.seated_leg_curl;
+  const same = Array.from({ length: 3 }, () => ({ weight: 80, reps: 10, rir: 1 }));
+
+  it('cilj je +1 ponavljanje na istoj kilaži', async () => {
+    const { goalReps } = await import('./progression');
+    expect(goalReps(curl, same, 80)).toBe(11);
+    expect(goalReps(curl, same, 85)).toBeNull();
+  });
+
+  it('tri ista treninga predlažu povećanje', async () => {
+    const { detectStall } = await import('./progression');
+    expect(detectStall(curl, ex, [same, same, same])).toBe(85);
+    expect(detectStall(curl, ex, [same, same])).toBeNull();
+    const better = [{ weight: 80, reps: 12, rir: 1 }, ...same.slice(1)];
+    expect(detectStall(curl, ex, [better, same, same])).toBeNull();
+  });
+
+  it('glavne vježbe (e1rm) nemaju upozorenje', async () => {
+    const { detectStall } = await import('./progression');
+    const sq = Array.from({ length: 4 }, () => ({ weight: 80, reps: 5, rir: 1 }));
+    expect(detectStall(slot('A', 'A1'), def.exercises.back_squat, [sq, sq, sq])).toBeNull();
+  });
+});
