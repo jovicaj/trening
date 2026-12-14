@@ -91,7 +91,7 @@ export default function Settings({ block, onBack }: Props) {
         <button className="btn btn--block" onClick={() => fileRef.current?.click()}>
           Uvezi novi blok ili backup
         </button>
-        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+        <input ref={fileRef} type="file" hidden onChange={(e) => onFile(e.target.files?.[0])} />
         {message && <p className={message.ok ? 'ok' : 'error'} style={{ whiteSpace: 'pre-line' }}>{message.text}</p>}
       </section>
 

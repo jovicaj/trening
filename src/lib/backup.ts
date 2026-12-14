@@ -64,7 +64,8 @@ export type ImportResult = { kind: 'block'; name: string } | { kind: 'backup'; s
 export async function importFile(text: string): Promise<ImportResult> {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    // iOS ponekad doda BOM ili sačuva fajl kao .txt; sadržaj je i dalje JSON
+    parsed = JSON.parse(text.replace(/^\uFEFF/, '').trim());
   } catch {
     throw new Error('Fajl nije ispravan JSON.');
   }
